@@ -1,19 +1,45 @@
 # arrayrank
 
-Extracts .gpr array data and detects possible elevated responses ('hits') in selected subject groups relative to controls. Can also be used to detect hits in other forms of multiplex data as long as extraction is done properly.
+Finds antibody "hits" in planar protein arrays (GenePix `.gpr`: HuProt and
+chambered/segmented arrays), Luminex bead data, or any wide or long table.
+Everything is kept in one `arrayset` object with raw, low-corrected,
+normalized and denoised layers, and three hit detectors run on it.
 
-To load into R environment:
+## Install
 
-1.  devtools::install_github("DrAhmetYalcinkaya/arrayrank")
+```r
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+BiocManager::install("limma")
+install.packages("remotes")
+remotes::install_github("DrAhmetYalcinkaya/arrayrank")
+install.packages("isotree")   # for isolate.hits()
+```
 
-2.  library(arrayrank)
+## Workflow
 
-You will also need Limma from Bioconductor:
+```r
+library(arrayrank)
 
-1.  if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+x <- read_gpr("data/chambered", layout = "chambered", key = "key.xlsx")  # or layout = "huprot"
+x <- correct_low(x, floor = 10)           # order-preserving low-value correction
+x <- qc_reference(x)                       # low-IgG samples -> qc(x)$reference
+x <- normalize(x, method = "quantile")     # + scale = "log2", by = "array", ...
+export_xlsx(x, "Data_complete.xlsx")
 
-2.  BiocManager::install("limma")
+get_data(x)                                # normalized, analytes x samples
+get_data(x, layer = "raw", samples_as_rows = TRUE)
+get_data(x, layer = c("raw", "normalized"), format = "long")
 
-FAQ: 1) When I run read.gpr, I get errors about file names, directories, and extensions. Why?
+detect.hits(x, controls = "HC", group_by = "cohort", fold_threshold = 10, diff_threshold = 5000)
+quant.hits(x, controls = "HC", q = 0.95, denoise = "control_mean_sd")
+isolate.hits(x, controls = "HC", seed = 1)
 
---When Genepix software outputs gpr files, sometimes the 'linked' file directories are very long or the links are nonsensical. This appears to be a problem for the limma package. Since the initial read of the arrayrank package relies entirely upon limma, this error is replicated here. Please use the "correctgprstructure.R" helper function in the root directory of arrayrank. This will handle the most common problems (at 2 sites) in the file(s).
+lx <- read_luminex("luminex_export.csv")   # long export with qc_flag, or wide
+lx <- normalize(lx, method = "bridge", batch = c("assay", "quadrant"))
+quant.hits(lx, controls = "BD", examine = "APS1")
+
+detect.hits(my_df, controls = "HC", sample_col = "Sample", group_col = "Group")  # any table
+```
+
+See `simple_process.R` for a full example, `vignette("arrayrank")` for the
+details, and `NEWS.md` for what changed from 1.x.
