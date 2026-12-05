@@ -5,9 +5,11 @@
 #' negative one. Values at or above `floor` and `NA` values are unchanged.
 #'
 #' Methods for values below `floor` (`f`):
-#' * `"compress"` (default): `f/2 + f/2 * exp((x - f) / softness)`. Smooth and
-#'   order-preserving, equal to `f` at `x = f` and approaching `f/2` as `x`
-#'   falls, so -5000 becomes about 5 (the old `"computed"` rule gave 490).
+#' * `"compress"` (default): `f/2 + (f/2) / (1 + (f - x) / softness)`. Smooth
+#'   and strictly order-preserving: equal to `f` at `x = f`, approaching `f/2`
+#'   as `x` falls (-5000 becomes 5.01; the old `"computed"` rule gave 490),
+#'   and distinct inputs stay distinct, so quantile normalization does not
+#'   average them into one tied value.
 #' * `"floor"`: exactly `f` (the old `"fixed"` rule).
 #' * `"random"`: uniform values between `f/2` and `f`, assigned in the order of
 #'   the original values so ranks are kept. Set `seed` for repeatable results.
@@ -36,7 +38,7 @@ correct_low <- function(x, floor = 10, method = c("compress", "floor", "random",
   low <- !is.na(m) & m < floor
   out <- m
   if (method == "compress") {
-    out[low] <- floor / 2 + floor / 2 * exp((m[low] - floor) / softness)
+    out[low] <- floor / 2 + (floor / 2) / (1 + (floor - m[low]) / softness)
   } else if (method == "floor") {
     out[low] <- floor
   } else if (method == "random") {
