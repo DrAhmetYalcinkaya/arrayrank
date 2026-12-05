@@ -18,7 +18,8 @@ read_gpr(
   blank_names = NULL,
   blank_q = 0.95,
   discordant_fold = 4,
-  discordant_abs = 1000
+  discordant_abs = 1000,
+  verbose = TRUE
 )
 }
 \arguments{
@@ -58,6 +59,9 @@ HuProt, \code{EMPTY} on chambered arrays.}
 
 \item{discordant_fold, discordant_abs}{Thresholds for discordant duplicate
 spots (ratio and absolute difference).}
+
+\item{verbose}{Print each file as it is read, with timing (default
+\code{TRUE}). \code{FALSE} reads silently.}
 }
 \value{
 An arrayset with a \code{raw} layer.

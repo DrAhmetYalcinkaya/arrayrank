@@ -42,6 +42,8 @@
 #'   `samples$blank_level` for [denoise()] (default 0.95).
 #' @param discordant_fold,discordant_abs Thresholds for discordant duplicate
 #'   spots (ratio and absolute difference).
+#' @param verbose Print each file as it is read, with timing (default
+#'   `TRUE`). `FALSE` reads silently.
 #' @return An arrayset with a `raw` layer.
 #' @export
 #' @examples
@@ -54,7 +56,7 @@ read_gpr <- function(path, layout = c("huprot", "chambered", "segmented"),
                      fg = c("mean", "median"), bg = c("subtract", "none"),
                      channel = "635", flags = c("keep", "na"),
                      reference = NULL, blank_names = NULL, blank_q = 0.95,
-                     discordant_fold = 4, discordant_abs = 1000) {
+                     discordant_fold = 4, discordant_abs = 1000, verbose = TRUE) {
   layout <- match.arg(layout)
   if (layout == "segmented") layout <- "chambered"
   fg <- match.arg(fg)
@@ -70,7 +72,11 @@ read_gpr <- function(path, layout = c("huprot", "chambered", "segmented"),
   bg_col <- paste0("B", channel, " Median")
   sat_col <- paste0("F", channel, " % Sat.")
 
-  spots <- lapply(files, function(f) {
+  t0 <- Sys.time()
+  if (verbose) message("Reading ", length(files), " .gpr file(s) (", layout, "):")
+  spots <- lapply(seq_along(files), function(i) {
+    f <- files[i]
+    if (verbose) message(sprintf("  [%d/%d] %s", i, length(files), basename(f)))
     d <- read_gpr_table(f)
     need <- c("Block", "Name", "ID", fg_col)
     if (bg == "subtract") need <- c(need, bg_col)
@@ -87,6 +93,7 @@ read_gpr <- function(path, layout = c("huprot", "chambered", "segmented"),
                stringsAsFactors = FALSE)
   })
   spots <- do.call(rbind, spots)
+  if (verbose) message("Averaging spots and matching the key...")
   if (anyDuplicated(unique(spots[, c("file", "array")])$array)) {
     stop("Two files give the same array ID (digits in the file name). Rename the files.", call. = FALSE)
   }
@@ -181,6 +188,8 @@ read_gpr <- function(path, layout = c("huprot", "chambered", "segmented"),
   x <- new_arrayset(m, smp, analytes, qc = qcl,
                     meta = list(source = "gpr", layout = layout, reference = reference,
                                 files = unique(spots$file)))
+  if (verbose) message(sprintf("Done: %d analytes x %d samples in %.1f s.", nrow(analytes), length(s_ids),
+                               as.numeric(difftime(Sys.time(), t0, units = "secs"))))
   if (flags == "keep" && any(spots$flagged)) {
     message(sum(spots$flagged), " flagged spots kept as values (use flags = \"na\" to drop them).")
   }
