@@ -31,7 +31,8 @@
   ei <- setdiff(ei, ci)
   if (!length(ei)) stop("No samples to examine.", call. = FALSE)
   keep <- if (is.null(analyte_types)) rep(TRUE, nrow(m)) else x$analytes$type %in% analyte_types
-  message("Grouping: ", group_by, ". Controls: ", if (length(ci)) paste0(paste(controls, collapse = ", "), " (", length(ci), ")") else "none",
+  glabel <- if (identical(group_by, "group") && !is.null(group_col)) group_col else group_by
+  message("Grouping: ", glabel, ". Controls: ", if (length(ci)) paste0(paste(controls, collapse = ", "), " (", length(ci), ")") else "none",
           "; examined: ", paste(unique(g[ei]), collapse = ", "), " (", length(ei), "); ",
           sum(keep), " analytes; layer: ", layer, ".")
   list(x = x, m = m[keep, , drop = FALSE], ci = ci, ei = ei, layer = layer, groups = g)
