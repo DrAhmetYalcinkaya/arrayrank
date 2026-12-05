@@ -67,15 +67,15 @@
   out
 }
 
-.finish_hits <- function(inp, summary, hits, order_by, hits_only, extra_attrs = list()) {
+.finish_hits <- function(inp, summary, hits, order_by, hits_only, extra_attrs = list(), values = FALSE) {
   m <- inp$m
   cols <- c(inp$ei, inp$ci)
   summary$rank <- NA_integer_
   o <- do.call(order, c(lapply(order_by, function(v) -v), list(na.last = TRUE)))
   summary <- summary[o, , drop = FALSE]
   summary$rank <- seq_len(nrow(summary))
-  vals <- as.data.frame(m[summary$analyte, cols, drop = FALSE], check.names = FALSE)
-  out <- cbind(summary, vals)
+  out <- summary
+  if (values) out <- cbind(out, as.data.frame(m[summary$analyte, cols, drop = FALSE], check.names = FALSE))
   if (hits_only) out <- out[out$n_hits > 0, , drop = FALSE]
   rownames(out) <- NULL
   hm <- matrix(FALSE, nrow(m), length(cols), dimnames = list(rownames(m), colnames(m)[cols]))

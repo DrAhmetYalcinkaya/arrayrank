@@ -39,7 +39,7 @@ quant.hits <- function(x, controls, examine = NULL, layer = NULL, q = 0.95, quan
                        min_fold = NULL, min_diff = NULL, loo = TRUE, min_hits = 1, pseudo = 1,
                        denoise = NULL, denoise_args = list(),
                        analyte_types = c("analyte", "control", "reference"), hits_only = TRUE,
-                       group_by = "group", sample_col = NULL, group_col = NULL, ...) {
+                       values = FALSE, group_by = "group", sample_col = NULL, group_col = NULL, ...) {
   inp <- .hit_input(x, layer, controls, examine, denoise, denoise_args, analyte_types,
                     sample_col, group_col, group_by = group_by, ...)
   m <- inp$m
@@ -79,5 +79,5 @@ quant.hits <- function(x, controls, examine = NULL, layer = NULL, q = 0.95, quan
   if (!is.na(fp)) message("Leave-one-out control hit rate: ", round(100 * fp, 2), "% per control value.")
   .finish_hits(inp, s, hits, list(s$n_hits, s$median_ratio), hits_only,
                list(control_fp_rate = fp, control_hits = ch,
-                    params = list(q = q, quantile_type = quantile_type, min_fold = min_fold, min_diff = min_diff)))
+                    params = list(q = q, quantile_type = quantile_type, min_fold = min_fold, min_diff = min_diff)), values = values)
 }

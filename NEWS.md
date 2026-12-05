@@ -71,8 +71,10 @@ aliases); the table below lists what replaces each.
 ## Hit detection
 
 * All detectors share one interface and output: `analyte`, `n_hits`,
-  `hit_samples`, `max_fold`, `max_diff`, method scores, `rank`, then sample
-  values (examined first); the logical hit matrix is `attr(, "hits")`.
+  `hit_samples`, `max_fold`, `max_diff`, method scores and `rank`. Sample
+  values are no longer appended (`values = TRUE` brings them back); the
+  `analyte` column matches `get_data()` and the logical hit matrix is
+  `attr(, "hits")`.
 * `group_by =` selects any sample column as the grouping (e.g. `"cohort"`,
   then `"group"`).
 * `detect.hits()`: hit = fold over the control reference and difference from

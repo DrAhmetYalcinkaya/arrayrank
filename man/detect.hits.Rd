@@ -20,6 +20,7 @@ detect.hits(
   denoise_args = list(),
   analyte_types = c("analyte", "control", "reference"),
   hits_only = TRUE,
+  values = FALSE,
   group_by = "group",
   sample_col = NULL,
   group_col = NULL,
@@ -63,6 +64,11 @@ whose examined mean exceeds \code{min_mean}.}
 
 \item{hits_only}{Return only analytes with \verb{>= min_hits} hits.}
 
+\item{values}{Append each sample's value (examined first, then controls)
+as columns. Off by default: the \code{analyte} column matches
+\code{get_data(x)$analyte} and \code{x$analytes$analyte_id}, and the hit matrix is
+in \code{attr(, "hits")}, so values can be joined when needed.}
+
 \item{group_by}{Sample column that defines the groups for \code{controls} and
 \code{examine} (default \code{"group"}). Any key column works, e.g. \code{"cohort"},
 so the same data can be tested by cohort first and then by subgroup.}
@@ -72,8 +78,11 @@ so the same data can be tested by cohort first and then by subgroup.}
 \value{
 A ranked data frame: \code{analyte}, \code{n_hits}, \code{hit_samples},
 \code{max_fold}, \code{max_diff}, \code{median_fold}, \code{median_diff}, \code{reference},
-\code{rank}, then the values of the examined samples and the controls. The
-logical hit matrix is in \code{attr(, "hits")}.
+\code{rank} (plus sample values with \code{values = TRUE}). The logical hit matrix
+(analytes x examined and control samples) is in \code{attr(, "hits")}, the
+samples used in \code{attr(, "samples")} and the layer in \code{attr(, "layer")}.
+Per-sample folds and differences are in \code{attr(, "fold")} and
+\code{attr(, "diff")} (analytes x examined samples).
 }
 \description{
 For each analyte, a control reference is taken (\code{control_stat}) and each

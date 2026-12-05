@@ -26,6 +26,7 @@ isolate.hits(
   denoise_args = list(),
   analyte_types = c("analyte", "control", "reference"),
   hits_only = TRUE,
+  values = FALSE,
   group_by = "group",
   sample_col = NULL,
   group_col = NULL,
@@ -79,6 +80,11 @@ Windows).}
 \item{analyte_types}{Analyte types to test (default: all but blanks).}
 
 \item{hits_only}{Return only analytes with \verb{>= min_hits} hits.}
+
+\item{values}{Append each sample's value (examined first, then controls)
+as columns. Off by default: the \code{analyte} column matches
+\code{get_data(x)$analyte} and \code{x$analytes$analyte_id}, and the hit matrix is
+in \code{attr(, "hits")}, so values can be joined when needed.}
 
 \item{group_by}{Sample column that defines the groups for \code{controls} and
 \code{examine} (default \code{"group"}). Any key column works, e.g. \code{"cohort"},

@@ -48,7 +48,7 @@ isolate.hits <- function(x, controls = NULL, examine = NULL, layer = NULL,
                          penalize = 0, seed = 1, log_fit = FALSE, pseudo = 1, min_n = 5,
                          cores = 1, detailed = FALSE, denoise = NULL, denoise_args = list(),
                          analyte_types = c("analyte", "control", "reference"), hits_only = TRUE,
-                         group_by = "group", sample_col = NULL, group_col = NULL, ...) {
+                         values = FALSE, group_by = "group", sample_col = NULL, group_col = NULL, ...) {
   if (!requireNamespace("isotree", quietly = TRUE)) {
     stop("isolate.hits() needs the 'isotree' package: install.packages(\"isotree\")", call. = FALSE)
   }
@@ -117,7 +117,7 @@ isolate.hits <- function(x, controls = NULL, examine = NULL, layer = NULL,
   out <- .finish_hits(inp, s, hits, list(as.numeric(s$n_hits > 0), s$rank_score), hits_only,
                       list(control_hits = chits,
                            params = list(seed = seed, anomaly_scale = anomaly_scale, fold_threshold = fold_threshold,
-                                         sigmoid_scale = sigmoid_scale, sigmoid_k = sigmoid_k, penalize = penalize)))
+                                         sigmoid_scale = sigmoid_scale, sigmoid_k = sigmoid_k, penalize = penalize)), values = values)
   if (!detailed) return(out)
   smp <- inp$x$samples[cols, c("sample_id", "group"), drop = FALSE]
   details <- lapply(seq_along(res), function(i) {

@@ -30,14 +30,21 @@
 #' @param denoise_args List of further [denoise()] arguments.
 #' @param analyte_types Analyte types to test (default: all but blanks).
 #' @param hits_only Return only analytes with `>= min_hits` hits.
+#' @param values Append each sample's value (examined first, then controls)
+#'   as columns. Off by default: the `analyte` column matches
+#'   `get_data(x)$analyte` and `x$analytes$analyte_id`, and the hit matrix is
+#'   in `attr(, "hits")`, so values can be joined when needed.
 #' @param group_by Sample column that defines the groups for `controls` and
 #'   `examine` (default `"group"`). Any key column works, e.g. `"cohort"`,
 #'   so the same data can be tested by cohort first and then by subgroup.
 #' @param sample_col,group_col,... Passed to [as_arrayset()] for data frames.
 #' @return A ranked data frame: `analyte`, `n_hits`, `hit_samples`,
 #'   `max_fold`, `max_diff`, `median_fold`, `median_diff`, `reference`,
-#'   `rank`, then the values of the examined samples and the controls. The
-#'   logical hit matrix is in `attr(, "hits")`.
+#'   `rank` (plus sample values with `values = TRUE`). The logical hit matrix
+#'   (analytes x examined and control samples) is in `attr(, "hits")`, the
+#'   samples used in `attr(, "samples")` and the layer in `attr(, "layer")`.
+#'   Per-sample folds and differences are in `attr(, "fold")` and
+#'   `attr(, "diff")` (analytes x examined samples).
 #' @export
 #' @examples
 #' set.seed(1)
@@ -51,7 +58,7 @@ detect.hits <- function(x, controls, examine = NULL, layer = NULL,
                         pseudo = 1, min_hits = 1, sdmean = NULL, min_mean = NULL,
                         denoise = NULL, denoise_args = list(),
                         analyte_types = c("analyte", "control", "reference"), hits_only = TRUE,
-                        group_by = "group", sample_col = NULL, group_col = NULL, ...) {
+                        values = FALSE, group_by = "group", sample_col = NULL, group_col = NULL, ...) {
   control_stat <- match.arg(control_stat)
   inp <- .hit_input(x, layer, controls, examine, denoise, denoise_args, analyte_types,
                     sample_col, group_col, group_by = group_by, ...)
@@ -89,6 +96,6 @@ detect.hits <- function(x, controls, examine = NULL, layer = NULL,
                   median_fold = .hit_median(fold, hits), median_diff = .hit_median(diff, hits),
                   reference = ref, stringsAsFactors = FALSE)
   .finish_hits(inp, s, hits, list(s$n_hits, s$median_fold, s$median_diff), hits_only,
-               list(params = list(fold_threshold = fold_threshold, diff_threshold = diff_threshold,
-                                  control_stat = control_stat)))
+               list(fold = fold, diff = diff, params = list(fold_threshold = fold_threshold, diff_threshold = diff_threshold,
+                                  control_stat = control_stat)), values = values)
 }
