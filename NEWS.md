@@ -11,6 +11,22 @@ aliases); the table below lists what replaces each.
 | `assemble.output()` + `store.df()` | the arrayset itself, `get_data()`, `export_xlsx()` |
 | `detect.hits()`, `isolate.hits()` | same names, new arguments |
 | (none) | `quant.hits()`, `denoise()`, `read_luminex()`, `as_arrayset()`, `check_key()`, `plot_normalization()` |
+| (none) | figures: `plot_layers()`, `plot_pca()`, `plot_groups()`, `plot_hits()`, `plot_heatmap()` |
+
+## Figures
+
+* Five ggplot2 figures (ggplot2 is suggested, not required): `plot_layers()`
+  (densities, histograms or per-sample boxes for each layer), `plot_pca()`
+  (colour/shape by any sample column), `plot_groups()` (values per group with
+  hits circled and the hit cut-off drawn), `plot_hits()` (fold over controls
+  vs difference, log scales, thresholds, strongest hits labelled) and
+  `plot_heatmap()` (clustered or not, split by a sample column, hits dotted).
+* Hit results now also carry `attr(, "control_ids")` and `attr(, "group_by")`,
+  so plots know the controls and grouping used.
+* `inst/scripts/custom_arrays.R`: a minimal chambered/segmented pipeline
+  (read, correct, normalize, detect, Excel/CSV, figures) with the options for
+  each step as comments. Find it with
+  `system.file("scripts", "custom_arrays.R", package = "arrayrank")`.
 
 ## Data model
 

@@ -28,6 +28,8 @@ Imports:
     utils,
     writexl
 Suggests:
+    ggplot2,
+    ggrepel,
     isotree,
     knitr,
     parallel,
