@@ -1,161 +1,94 @@
-#' Detect Significant Protein Hits
+#' Detect hits by fold and difference over controls
 #'
-#' This function identifies and ranks significant protein hits by comparing the expression levels between control and non-control groups in microarray data. It applies several filters based on the standard deviation to mean ratio, minimum mean expression, fold change, and absolute thresholds.
+#' For each analyte, a control reference is taken (`control_stat`) and each
+#' examined sample is a hit when both
+#' `value / reference >= fold_threshold` and
+#' `value - reference >= diff_threshold`.
 #'
-#' @param data A data frame containing the protein expression data, where rows represent proteins and columns represent different samples. The first column should contain protein names.
-#' @param group_vector An optional character vector specifying the group labels for the samples. If not provided, the function will assume the first row of the data frame contains group labels.
-#' @param controls A character string specifying the label of the control group.
-#' @param examine An optional character vector specifying the non-control group labels to be analyzed. If NULL, all groups except the control group are analyzed.
-#' @param sdmean A numeric value specifying the threshold for the standard deviation to mean ratio used for filtering. Default is 0.7.
-#' @param min_mean A numeric value specifying the minimum mean expression level required for a protein to be considered. Default is 250.
-#' @param fold_threshold A numeric value specifying the fold change threshold for detecting significant hits. Default is 10.
-#' @param absolute_threshold A numeric value specifying the absolute expression threshold for detecting significant hits. Default is 7000.
-#' @param fold_shared An integer specifying the minimum number of non-control samples that must exceed the fold change threshold. Default is 1.
-#' @param abs_shared An integer specifying the minimum number of non-control samples that must exceed the absolute threshold. Default is 1.
+#' Analytes are ranked by number of hits, then the median fold among hits,
+#' then the median difference among hits. Nothing else enters the rank.
 #'
-#' @return A data frame of ranked significant protein hits, including the highest fold change, the number of potential hits, control mean expression, and a ranking score.
+#' @param x An arrayset, or a wide or long data frame (see [as_arrayset()]).
+#' @param controls Control group label(s).
+#' @param examine Group(s) to examine. `NULL`: every non-control group of
+#'   real samples (blanks and bridge samples are left out).
+#' @param layer Layer to use; default the last one.
+#' @param fold_threshold Minimum fold over the control reference.
+#' @param diff_threshold Minimum difference from the control reference, in
+#'   data units (replaces the old raw `absolute_threshold`).
+#' @param control_stat `"mean"` (default), `"median"`, `"trimmed"` (10%
+#'   trimmed mean) or `"mean_drop_max"` (mean without the single highest
+#'   control, the old rule).
+#' @param pseudo Lower limit for the reference when computing folds, so
+#'   near-zero controls do not give infinite folds.
+#' @param min_hits Report analytes with at least this many hits.
+#' @param sdmean,min_mean Optional pre-filters from earlier releases (off by
+#'   default): keep analytes whose examined SD/mean exceeds `sdmean`, and
+#'   whose examined mean exceeds `min_mean`.
+#' @param denoise Optional [denoise()] method run on `layer` first, with
+#'   `denoise_args`.
+#' @param denoise_args List of further [denoise()] arguments.
+#' @param analyte_types Analyte types to test (default: all but blanks).
+#' @param hits_only Return only analytes with `>= min_hits` hits.
+#' @param group_by Sample column that defines the groups for `controls` and
+#'   `examine` (default `"group"`). Any key column works, e.g. `"cohort"`,
+#'   so the same data can be tested by cohort first and then by subgroup.
+#' @param sample_col,group_col,... Passed to [as_arrayset()] for data frames.
+#' @return A ranked data frame: `analyte`, `n_hits`, `hit_samples`,
+#'   `max_fold`, `max_diff`, `median_fold`, `median_diff`, `reference`,
+#'   `rank`, then the values of the examined samples and the controls. The
+#'   logical hit matrix is in `attr(, "hits")`.
 #' @export
-#'
-#' @import dplyr
-#'
 #' @examples
-#' \dontrun{
-#' # Example usage of detect.hits function
-#' ranked_proteins <- detect.hits(data = my_data,
-#'                                controls = "Control",
-#'                                examine = c("Treatment1", "Treatment2"))
-#' }
-detect.hits <- function(data, group_vector = NULL, controls, examine = NULL,
-                        sdmean = 0.7, min_mean = 250,
-                        fold_threshold = 10, absolute_threshold = 7000,
-                        fold_shared = 1, abs_shared = 1) {
-  # Convert to a data frame if it's not already (handling tibbles)
-  if ("tbl_df" %in% class(data)) {
-    data <- as.data.frame(data)
+#' set.seed(1)
+#' m <- matrix(rlnorm(200, 5), 20, dimnames = list(paste0("P", 1:20), paste0("S", 1:10)))
+#' m["P1", 9:10] <- 1e5
+#' x <- as_arrayset(m, groups = rep(c("ctrl", "case"), c(8, 2)))
+#' detect.hits(x, controls = "ctrl", diff_threshold = 1000)
+detect.hits <- function(x, controls, examine = NULL, layer = NULL,
+                        fold_threshold = 10, diff_threshold = 5000,
+                        control_stat = c("mean", "median", "trimmed", "mean_drop_max"),
+                        pseudo = 1, min_hits = 1, sdmean = NULL, min_mean = NULL,
+                        denoise = NULL, denoise_args = list(),
+                        analyte_types = c("analyte", "control", "reference"), hits_only = TRUE,
+                        group_by = "group", sample_col = NULL, group_col = NULL, ...) {
+  control_stat <- match.arg(control_stat)
+  inp <- .hit_input(x, layer, controls, examine, denoise, denoise_args, analyte_types,
+                    sample_col, group_col, group_by = group_by, ...)
+  m <- inp$m
+  cm <- m[, inp$ci, drop = FALSE]
+  em <- m[, inp$ei, drop = FALSE]
+  ref <- switch(control_stat,
+    mean = rowMeans(cm, na.rm = TRUE),
+    median = apply(cm, 1, stats::median, na.rm = TRUE),
+    trimmed = apply(cm, 1, mean, trim = 0.1, na.rm = TRUE),
+    mean_drop_max = apply(cm, 1, function(v) {
+      v <- v[!is.na(v)]
+      if (length(v) <= 1) return(if (length(v)) v else NA_real_)
+      mean(v[-which.max(v)])
+    }))
+  fold <- em / pmax(ref, pseudo)
+  diff <- em - ref
+  hits <- fold >= fold_threshold & diff >= diff_threshold
+  hits[is.na(hits)] <- FALSE
+
+  pass <- rep(TRUE, nrow(m))
+  if (!is.null(sdmean)) {
+    cv <- apply(em, 1, stats::sd, na.rm = TRUE) / rowMeans(em, na.rm = TRUE)
+    pass <- pass & !is.na(cv) & cv > sdmean
   }
+  if (!is.null(min_mean)) pass <- pass & rowMeans(em, na.rm = TRUE) > min_mean
+  hits[!pass, ] <- FALSE
+  n <- rowSums(hits)
+  n[n < min_hits] <- 0L
+  hits[n == 0, ] <- FALSE
 
-  # Attempt to convert the first row (excluding the first column) to numeric
-  first_row_numeric <- suppressWarnings(as.numeric(as.character(data[1, -1])))
-  is_first_row_numeric <- !any(is.na(first_row_numeric))
-
-  # If group_vector is provided, use it; otherwise, decide based on the first row content
-  if (!is.null(group_vector)) {
-    if (length(group_vector) != ncol(data) - 1) {
-      stop("The length of 'group_vector' must match the number of samples in the data (columns except the protein name column).")
-    }
-    cat("A group_vector has been provided.\nAnalysis will assume the first row contains array data.\n\n")
-    groups <- as.character(group_vector)
-    proteins <- as.character(data[, 1])
-    data <- data[, -1]
-  } else if (is_first_row_numeric) {
-    cat("The first row is numeric (array data?) and no group_vector has been provided.\nINFO: This function can accept groups as a character vector (group_vector = '')\nor as character entries in the first row of the dataset.\nPlease provide group info as such.\n")
-    stop()
-  } else {
-    message("The first row appears to contain group data, analyzing based on these groups")
-    groups <- as.character(data[1, -1])
-    proteins <- as.character(data[-c(1), 1])
-    data <- data[-c(1), -1]
-  }
-
-  # Convert column data to numeric and define proteins as row names
-  data[] <- lapply(data, as.numeric)
-  rownames(data) <- proteins
-  print(table(groups))
-
-  # Identify the control group indices
-  control_indices <- which(groups == controls)
-  if (length(control_indices) == 0) {
-    stop("The specified control group was not found in the group annotations.")
-  }
-
-  # If no specific non-control groups are provided, use all except the control group
-  if (is.null(examine)) {
-    non_control_indices <- which(groups != controls)
-  } else {
-    non_control_indices <- which(groups %in% examine)
-  }
-  if (length(non_control_indices) == 0) {
-    stop("No valid non-control groups were found based on your criteria.")
-  }
-
-  # Check and print out groups being analyzed
-  message(paste("Selected control group:", controls))
-  message(paste("Selected analysis group:", paste(unique(groups[non_control_indices]), collapse=", ")))
-
-  # Check if the standard deviation-to-mean ratio is greater than sdmean value
-  variation <- function(row, ratio) {
-    sd_to_mean_ratio <- sd(row) / mean(row)
-    return(sd_to_mean_ratio > ratio)
-  }
-
-  # Filter rows based on variance in the data
-  filter_variance <- apply(as.matrix(data[, non_control_indices]), 1, variation, sdmean)
-  edf2 <- data[filter_variance, ]
-  proteins <- proteins[filter_variance]  # adjust the 'proteins' list with the same filter
-  message(paste("Filtered data based on variance:", nrow(edf2)))
-
-  # Filter rows based on the mean value of each row in the non-control data
-  filter_minmean <- apply(edf2[, non_control_indices], 1, function(row) mean(row) > min_mean)
-  edf3 <- edf2[filter_minmean, ]
-  proteins <- proteins[filter_minmean]
-  message(paste("Filtered data based on mean value:", nrow(edf3)))
-
-  # Calculate the mean value for controls while excluding the highest value
-  edf3$ControlMean <- apply(edf3[, control_indices], 1, function(row) mean(row[row != max(row)]))
-
-  # Exclude proteins where controls have higher values compared to the max value in non-control samples
-  filter_greatercontrols <- edf3$ControlMean < apply(edf3[, non_control_indices], 1, max)
-  edf4 <- edf3[filter_greatercontrols, ]
-  proteins <- proteins[filter_greatercontrols]
-  message(paste("Filtered data based on greater-than-controls check:", nrow(edf4)))
-
-  # Filter based on fold change
-  filter_folddif <- rowSums(edf4[, non_control_indices] > fold_threshold * edf4$ControlMean) > (fold_shared - 1)
-  edf5 <- edf4[filter_folddif, ]
-  proteins <- proteins[filter_folddif]
-  message(paste("Filtered data based on fold difference:", nrow(edf5)))
-
-  # Filter based on absolute difference
-  filter_absdif <- rowSums(edf5[, non_control_indices] > absolute_threshold) > (abs_shared - 1)
-  edf6 <- edf5[filter_absdif, ]
-  proteins <- proteins[filter_absdif]
-  message(paste("Filtered data based on absolute difference:", nrow(edf6)))
-
-  # Extract absolute values of non-control samples
-  abs_values_non_controls <- edf6[, non_control_indices]
-
-  # Calculate fold change for each protein
-  fold_changes <- abs_values_non_controls / edf6$ControlMean
-  # Number of hits
-  number_of_hits <- rowSums((fold_changes > fold_threshold) & (abs_values_non_controls > absolute_threshold))
-  # Base ranking score for each non-control
-  fold_changes_with_abslog <- (fold_changes * log10(abs_values_non_controls))
-
-  # Order for raw foldchange and basescore data -- separately
-  fold_change_values <- t(apply(fold_changes, 1, function(row) row[order(-row)]))
-  score_foldchange_and_log10 <- t(apply(fold_changes_with_abslog, 1, function(row) row[order(-row)]))
-
-  # Sum the scores for each non-control to create final ranking score
-  rankingscore <- (rowSums(score_foldchange_and_log10) * number_of_hits * log10(edf6$ControlMean))
-  message("Rank scores calculated")
-
-  # Add ranking score, highest fold change, number of hits, and BDmean to the dataframe
-  abs_values_non_controls$highest_fold_change <- fold_change_values[, 1]
-  abs_values_non_controls$potential_hits <- number_of_hits
-  abs_values_non_controls$control_mean <- edf6$ControlMean
-  abs_values_non_controls$rankingscore <- rankingscore
-  message("Supportive info added.")
-
-  # Add a rank column to the dataframe (convenience)
-  abs_values_non_controls$rank <- rank(-abs_values_non_controls$rankingscore)
-
-  # Match the length of 'Proteins' to the filtered data
-  if (length(proteins) != nrow(abs_values_non_controls)) {
-    stop("Mismatch in the number of rows after final filtering. Perhaps check the data for format or structure?")
-  }
-
-  # Combine results with protein and group information
-  results <- data.frame(proteins, abs_values_non_controls, check.names = FALSE)
-  ranked_prots <- results[order(results$rank), ]
-  return(ranked_prots)
+  s <- data.frame(analyte = rownames(m), n_hits = n,
+                  hit_samples = .hit_samples(hits, colnames(em)),
+                  max_fold = .row_max_hits(fold, hits), max_diff = .row_max_hits(diff, hits),
+                  median_fold = .hit_median(fold, hits), median_diff = .hit_median(diff, hits),
+                  reference = ref, stringsAsFactors = FALSE)
+  .finish_hits(inp, s, hits, list(s$n_hits, s$median_fold, s$median_diff), hits_only,
+               list(params = list(fold_threshold = fold_threshold, diff_threshold = diff_threshold,
+                                  control_stat = control_stat)))
 }

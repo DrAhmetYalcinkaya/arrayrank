@@ -1,0 +1,103 @@
+---
+title: "arrayrank workflow"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{arrayrank workflow}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
+```
+
+arrayrank keeps every stage of an experiment in one `arrayset`. Each step reads
+the object and adds a layer; steps you don't need are skipped. This vignette
+uses a small simulated data set so it runs anywhere; `simple_process.R` in the
+repository runs the same steps on real GPR and Luminex files.
+
+```{r}
+library(arrayrank)
+set.seed(42)
+n_a <- 40; n_s <- 24
+m <- matrix(rlnorm(n_a * n_s, 6, 0.6), n_a, n_s,
+            dimnames = list(paste0("P", 1:n_a), paste0("S", 1:n_s)))
+m[1:3, ] <- m[1:3, ] - 600                 # background-subtracted, some negative
+m["P10", 21:24] <- m["P10", 21:24] * 40    # a shared autoantibody
+m["P11", 24] <- 60000                      # a private one
+samples <- data.frame(sample_id = colnames(m),
+                      cohort = rep(c("HC", "Patient"), c(18, 6)),
+                      group  = rep(c("HC", "Pat_A", "Pat_B"), c(18, 2, 4)))
+x <- as_arrayset(m, samples = samples)
+x
+```
+
+## Low values
+
+`correct_low()` writes the `corrected` layer. The default `compress` method
+keeps values below the floor in order, between floor/2 and floor, so very
+negative values never become large ones.
+
+```{r}
+x <- correct_low(x, floor = 10)
+range(get_data(x, "raw")$S1); range(get_data(x, "corrected")$S1)
+qc(x)$low_corrected[1:3, ]
+```
+
+## Normalization and scaling
+
+Method and scale are separate. `by =` normalizes within a sample column,
+`exclude =` leaves samples untouched.
+
+```{r}
+x <- normalize(x, method = "median", scale = "none")
+head(qc(x)$normalization, 3)
+```
+
+## Getting the data out
+
+```{r}
+get_data(x)[1:3, 1:5]
+get_data(x, samples_as_rows = TRUE)[1:3, 1:6]
+head(get_data(x, layer = c("raw", "normalized"), format = "long"), 3)
+```
+
+## Hit detection
+
+All three detectors share arguments and output. `group_by` picks the sample
+column that holds the groups.
+
+```{r}
+h <- detect.hits(x, controls = "HC", group_by = "cohort",
+                 fold_threshold = 5, diff_threshold = 2000)
+h[, 1:8]
+```
+
+The same data by subgroup:
+
+```{r}
+detect.hits(x, controls = "HC", examine = "Pat_B", group_by = "group",
+            fold_threshold = 5, diff_threshold = 2000)[, 1:5]
+```
+
+`quant.hits()` calls a value a hit when it is above a percentile of the
+controls, and reports how often controls themselves pass (leave-one-out):
+
+```{r}
+q <- quant.hits(x, controls = "HC", group_by = "cohort", q = 0.95)
+head(q[, c("analyte", "n_hits", "threshold", "n_controls", "control_hits", "rank")])
+attr(q, "control_fp_rate")
+```
+
+Noise subtraction is available on every detector:
+
+```{r}
+quant.hits(x, controls = "HC", group_by = "cohort", denoise = "control_mean_sd",
+           min_diff = 100)[, 1:4]
+```
+
+`isolate.hits()` (needs the isotree package) works with or without controls:
+
+```{r, eval = requireNamespace("isotree", quietly = TRUE)}
+isolate.hits(x, controls = "HC", group_by = "cohort", fold_threshold = 5, seed = 1)[, 1:6]
+```

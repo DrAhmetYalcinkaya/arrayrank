@@ -2,53 +2,93 @@
 % Please edit documentation in R/detect.hits.R
 \name{detect.hits}
 \alias{detect.hits}
-\title{Detect Significant Protein Hits}
+\title{Detect hits by fold and difference over controls}
 \usage{
 detect.hits(
-  data,
-  group_vector = NULL,
+  x,
   controls,
   examine = NULL,
-  sdmean = 0.7,
-  min_mean = 250,
+  layer = NULL,
   fold_threshold = 10,
-  absolute_threshold = 7000,
-  fold_shared = 1,
-  abs_shared = 1
+  diff_threshold = 5000,
+  control_stat = c("mean", "median", "trimmed", "mean_drop_max"),
+  pseudo = 1,
+  min_hits = 1,
+  sdmean = NULL,
+  min_mean = NULL,
+  denoise = NULL,
+  denoise_args = list(),
+  analyte_types = c("analyte", "control", "reference"),
+  hits_only = TRUE,
+  group_by = "group",
+  sample_col = NULL,
+  group_col = NULL,
+  ...
 )
 }
 \arguments{
-\item{data}{A data frame containing the protein expression data, where rows represent proteins and columns represent different samples. The first column should contain protein names.}
+\item{x}{An arrayset, or a wide or long data frame (see \code{\link[=as_arrayset]{as_arrayset()}}).}
 
-\item{group_vector}{An optional character vector specifying the group labels for the samples. If not provided, the function will assume the first row of the data frame contains group labels.}
+\item{controls}{Control group label(s).}
 
-\item{controls}{A character string specifying the label of the control group.}
+\item{examine}{Group(s) to examine. \code{NULL}: every non-control group of
+real samples (blanks and bridge samples are left out).}
 
-\item{examine}{An optional character vector specifying the non-control group labels to be analyzed. If NULL, all groups except the control group are analyzed.}
+\item{layer}{Layer to use; default the last one.}
 
-\item{sdmean}{A numeric value specifying the threshold for the standard deviation to mean ratio used for filtering. Default is 0.7.}
+\item{fold_threshold}{Minimum fold over the control reference.}
 
-\item{min_mean}{A numeric value specifying the minimum mean expression level required for a protein to be considered. Default is 250.}
+\item{diff_threshold}{Minimum difference from the control reference, in
+data units (replaces the old raw \code{absolute_threshold}).}
 
-\item{fold_threshold}{A numeric value specifying the fold change threshold for detecting significant hits. Default is 10.}
+\item{control_stat}{\code{"mean"} (default), \code{"median"}, \code{"trimmed"} (10\%
+trimmed mean) or \code{"mean_drop_max"} (mean without the single highest
+control, the old rule).}
 
-\item{absolute_threshold}{A numeric value specifying the absolute expression threshold for detecting significant hits. Default is 7000.}
+\item{pseudo}{Lower limit for the reference when computing folds, so
+near-zero controls do not give infinite folds.}
 
-\item{fold_shared}{An integer specifying the minimum number of non-control samples that must exceed the fold change threshold. Default is 1.}
+\item{min_hits}{Report analytes with at least this many hits.}
 
-\item{abs_shared}{An integer specifying the minimum number of non-control samples that must exceed the absolute threshold. Default is 1.}
+\item{sdmean, min_mean}{Optional pre-filters from earlier releases (off by
+default): keep analytes whose examined SD/mean exceeds \code{sdmean}, and
+whose examined mean exceeds \code{min_mean}.}
+
+\item{denoise}{Optional \code{\link[=denoise]{denoise()}} method run on \code{layer} first, with
+\code{denoise_args}.}
+
+\item{denoise_args}{List of further \code{\link[=denoise]{denoise()}} arguments.}
+
+\item{analyte_types}{Analyte types to test (default: all but blanks).}
+
+\item{hits_only}{Return only analytes with \verb{>= min_hits} hits.}
+
+\item{group_by}{Sample column that defines the groups for \code{controls} and
+\code{examine} (default \code{"group"}). Any key column works, e.g. \code{"cohort"},
+so the same data can be tested by cohort first and then by subgroup.}
+
+\item{sample_col, group_col, ...}{Passed to \code{\link[=as_arrayset]{as_arrayset()}} for data frames.}
 }
 \value{
-A data frame of ranked significant protein hits, including the highest fold change, the number of potential hits, control mean expression, and a ranking score.
+A ranked data frame: \code{analyte}, \code{n_hits}, \code{hit_samples},
+\code{max_fold}, \code{max_diff}, \code{median_fold}, \code{median_diff}, \code{reference},
+\code{rank}, then the values of the examined samples and the controls. The
+logical hit matrix is in \code{attr(, "hits")}.
 }
 \description{
-This function identifies and ranks significant protein hits by comparing the expression levels between control and non-control groups in microarray data. It applies several filters based on the standard deviation to mean ratio, minimum mean expression, fold change, and absolute thresholds.
+For each analyte, a control reference is taken (\code{control_stat}) and each
+examined sample is a hit when both
+\code{value / reference >= fold_threshold} and
+\code{value - reference >= diff_threshold}.
+}
+\details{
+Analytes are ranked by number of hits, then the median fold among hits,
+then the median difference among hits. Nothing else enters the rank.
 }
 \examples{
-\dontrun{
-# Example usage of detect.hits function
-ranked_proteins <- detect.hits(data = my_data,
-                               controls = "Control",
-                               examine = c("Treatment1", "Treatment2"))
-}
+set.seed(1)
+m <- matrix(rlnorm(200, 5), 20, dimnames = list(paste0("P", 1:20), paste0("S", 1:10)))
+m["P1", 9:10] <- 1e5
+x <- as_arrayset(m, groups = rep(c("ctrl", "case"), c(8, 2)))
+detect.hits(x, controls = "ctrl", diff_threshold = 1000)
 }

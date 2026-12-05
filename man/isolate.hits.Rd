@@ -2,86 +2,114 @@
 % Please edit documentation in R/isolate.hits.R
 \name{isolate.hits}
 \alias{isolate.hits}
-\title{Detect Significant Hits using an Isolation Forest Anomaly Pipeline}
+\title{Detect hits with an isolation-forest anomaly pipeline}
 \usage{
 isolate.hits(
-  data,
-  sample_id_col,
-  cohort_col,
+  x,
   controls = NULL,
   examine = NULL,
+  layer = NULL,
   mad_multiplier = 2,
-  sigmoid_k = 5e-04,
+  sigmoid_scale = 1,
+  sigmoid_k = NULL,
   anomaly_scale = 0.6,
   fold_threshold = 10,
   ntrees = 200,
   penalize = 0,
-  detailed_results = FALSE
+  seed = 1,
+  log_fit = FALSE,
+  pseudo = 1,
+  min_n = 5,
+  cores = 1,
+  detailed = FALSE,
+  denoise = NULL,
+  denoise_args = list(),
+  analyte_types = c("analyte", "control", "reference"),
+  hits_only = TRUE,
+  group_by = "group",
+  sample_col = NULL,
+  group_col = NULL,
+  ...
 )
 }
 \arguments{
-\item{data}{A tidy data frame with samples as rows. It must contain a sample
-identifier column, a cohort column, and numeric columns for each analyte.}
+\item{x}{An arrayset, or a wide or long data frame (see \code{\link[=as_arrayset]{as_arrayset()}}).}
 
-\item{sample_id_col}{A character string specifying the name of the column in
-\code{data} that contains the unique sample identifiers.}
+\item{controls}{Control group label(s), or \code{NULL} to run without controls.}
 
-\item{cohort_col}{A character string specifying the name of the column in
-\code{data} that contains the group/cohort labels.}
+\item{examine}{Group(s) to examine. \code{NULL}: every non-control group of
+real samples (blanks and bridge samples are left out).}
 
-\item{controls}{A character string specifying the label of the control group.
-defaults to NULL if working without a control group.}
+\item{layer}{Layer to use; default the last one.}
 
-\item{examine}{An optional character vector specifying the non-control
-group labels to be analyzed. If NULL, all groups except the control group
-are analyzed.}
+\item{mad_multiplier}{Sigmoid midpoint = median + \code{mad_multiplier} x MAD.}
 
-\item{mad_multiplier}{A numeric multiplier for the Median Absolute Deviation (MAD)
-used in setting the sigmoid inflection point. Default is 2.}
+\item{sigmoid_scale}{Slope of the sigmoid in MAD units (default 1).}
 
-\item{sigmoid_k}{A numeric value for the slope of the sigmoid curve. Default is 0.0005.}
+\item{sigmoid_k}{Fixed slope instead (the old default was 0.0005).}
 
-\item{anomaly_scale}{A numeric value for the composite anomaly score threshold, used
-to define the initial set of anomalies for threshold setting. Default is 0.6.}
+\item{anomaly_scale}{Weighted-score threshold for anomalies.}
 
-\item{fold_threshold}{A numeric value specifying the fold change threshold for
-detecting significant hits in the final classification. Default is 10.}
+\item{fold_threshold}{Minimum fold over the baseline.}
 
-\item{ntrees}{A numeric value for the number of trees to build in the
-isolation forest. Default is 200.}
+\item{ntrees}{Number of trees.}
 
-\item{penalize}{A numeric factor used to adjust the score of hits found in the
-control group. A value of 0 (default) nullifies their contribution, while a
-negative value (e.g., -0.5) actively penalizes the analyte's rank score.}
+\item{penalize}{Multiplier for control hits: 0 ignores them, negative
+values lower the analyte's score.}
 
-\item{detailed_results}{A logical value. If FALSE (default), the function runs in
-a high-performance mode and returns only a single, ranked data frame of hits.
-If TRUE, it returns a full list object containing detailed, sample-level
-results for every analyte.}
+\item{seed}{Random seed; results are identical for the same seed.}
+
+\item{log_fit}{Fit the forest on \code{log10(value)}, which suits right-skewed
+signals.}
+
+\item{pseudo}{Pseudo-count for the baseline and logs.}
+
+\item{min_n}{Skip analytes with fewer non-missing values.}
+
+\item{cores}{Run analytes in parallel with this many cores (not on
+Windows).}
+
+\item{detailed}{Also return per-sample results for every analyte.}
+
+\item{denoise}{Optional \code{\link[=denoise]{denoise()}} method run on \code{layer} first, with
+\code{denoise_args}.}
+
+\item{denoise_args}{List of further \code{\link[=denoise]{denoise()}} arguments.}
+
+\item{analyte_types}{Analyte types to test (default: all but blanks).}
+
+\item{hits_only}{Return only analytes with \verb{>= min_hits} hits.}
+
+\item{group_by}{Sample column that defines the groups for \code{controls} and
+\code{examine} (default \code{"group"}). Any key column works, e.g. \code{"cohort"},
+so the same data can be tested by cohort first and then by subgroup.}
+
+\item{sample_col, group_col, ...}{Passed to \code{\link[=as_arrayset]{as_arrayset()}} for data frames.}
 }
 \value{
-By default (\code{detailed_results = FALSE}), a single data frame of ranked
-significant hits. If \code{detailed_results = TRUE}, a list containing two summary
-data frames (\code{summary_hits_only}, \code{summary_all_analytes}) and detailed results
-for each analyte. Both summary types will include columns for each sample's
-raw value, with examine groups appearing before control groups.
+A ranked data frame like \code{\link[=detect.hits]{detect.hits()}} with \code{score},
+\code{rank_score}, \code{control_hits}, \code{cutoff} and \code{baseline}. With
+\code{detailed = TRUE}, a list with \code{summary} and \code{details} (one data frame
+per analyte).
 }
 \description{
-This function takes a tidy data frame and identifies significant hits using a
-two-pass anomaly detection pipeline. It is the core analysis engine designed
-to work with pre-formatted data where samples are rows and analytes are columns.
+For each analyte, an isolation forest scores how anomalous each sample is.
+The score is weighted by a sigmoid of the value, so only high anomalies
+count. Samples whose weighted score reaches \code{anomaly_scale} set an
+intensity cut-off; a sample is a hit when it is at or above that cut-off
+and at least \code{fold_threshold} times the baseline (median of the controls,
+or of the examined samples when there are no controls).
 }
-\examples{
-\dontrun{
-# First, prepare data using the updated assemble.output function
-all_data <- assemble.output(key = sample_key, norm_df = normalized_data)
+\details{
+Each hit scores \verb{log10(value) x log2(fold) x weighted score}. An analyte's
+score is the sum over examined hits plus \code{penalize} times the sum over
+control hits, and the rank uses that score times the number of hits.
 
-# Run isolate.hits on the pre-tidied data frame
-ranked_hits <- isolate.hits(data = all_data$tidied_analysis_set,
-                            sample_id_col = "Array",
-                            cohort_col = "Group",
-                            controls = "Control",
-                            examine = "Treatment",
-                            penalize = -0.5)
-}
+Changes from earlier releases: results are reproducible (\code{seed}), the
+sigmoid slope adapts to each analyte's spread (\code{sigmoid_scale / MAD}, so
+MFI, log and normalized data behave alike), logs and folds use a
+pseudo-count, \code{examine = NULL} really leaves controls out, and the fast
+and detailed modes share one calculation.
+
+Needs the \pkg{isotree} package.
 }
