@@ -35,7 +35,8 @@
   message("Grouping: ", glabel, ". Controls: ", if (length(ci)) paste0(paste(controls, collapse = ", "), " (", length(ci), ")") else "none",
           "; examined: ", paste(unique(g[ei]), collapse = ", "), " (", length(ei), "); ",
           sum(keep), " analytes; layer: ", layer, ".")
-  list(x = x, m = m[keep, , drop = FALSE], ci = ci, ei = ei, layer = layer, groups = g)
+  list(x = x, m = m[keep, , drop = FALSE], ci = ci, ei = ei, layer = layer, groups = g,
+       group_by = group_by %||% "group")
 }
 
 # Use any sample column as the grouping for this call: copies it into `group`
@@ -85,6 +86,8 @@
   attr(out, "hits") <- hm
   attr(out, "layer") <- inp$layer
   attr(out, "samples") <- inp$x$samples[cols, , drop = FALSE]
+  attr(out, "control_ids") <- inp$x$samples$sample_id[inp$ci]
+  attr(out, "group_by") <- inp$group_by
   for (a in setdiff(names(extra_attrs), "control_hits")) attr(out, a) <- extra_attrs[[a]]
   message(sum(rowSums(hits) > 0), " analytes with at least one hit.")
   out
