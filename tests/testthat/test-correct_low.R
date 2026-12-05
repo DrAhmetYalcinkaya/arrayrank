@@ -26,3 +26,10 @@ test_that("NA stays NA", {
   x <- suppressMessages(correct_low(mk(c(NA, -4, 20))))
   expect_true(is.na(x$layers$corrected[1, 1]))
 })
+
+test_that("compress keeps very negative values distinct (no ties for quantile normalization)", {
+  v <- c(-90000, -50000, -20000, -5000, -4000, 3, 200)
+  out <- suppressMessages(correct_low(mk(v)))$layers$corrected[, 1]
+  expect_equal(length(unique(out)), length(v))
+  expect_false(is.unsorted(out))
+})
