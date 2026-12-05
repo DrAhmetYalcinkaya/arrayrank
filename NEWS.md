@@ -80,7 +80,7 @@ aliases); the table below lists what replaces each.
 * `detect.hits()`: hit = fold over the control reference and difference from
   it (replacing the raw `absolute_threshold`). Ranked only by n_hits, then
   median fold, then median difference. `control_stat` chooses the reference
-  (`mean_drop_max` is the old rule, now without NaN on ties). `sdmean` and
+  (median by default; `mean_drop_max` is the old rule, now without NaN on ties). `sdmean` and
   `min_mean` are optional and off by default.
 * New `quant.hits()`: hit = above the `q` quantile of the controls, with
   leave-one-out control false-positive rate; `min_fold`/`min_diff` optional.

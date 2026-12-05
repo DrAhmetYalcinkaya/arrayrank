@@ -16,9 +16,9 @@
 #' @param fold_threshold Minimum fold over the control reference.
 #' @param diff_threshold Minimum difference from the control reference, in
 #'   data units (replaces the old raw `absolute_threshold`).
-#' @param control_stat `"mean"` (default), `"median"`, `"trimmed"` (10%
+#' @param control_stat `"median"` (default), `"mean"`, `"trimmed"` (10%
 #'   trimmed mean) or `"mean_drop_max"` (mean without the single highest
-#'   control, the old rule).
+#'   control, the old rule). Both fold and difference use this reference.
 #' @param pseudo Lower limit for the reference when computing folds, so
 #'   near-zero controls do not give infinite folds.
 #' @param min_hits Report analytes with at least this many hits.
@@ -54,7 +54,7 @@
 #' detect.hits(x, controls = "ctrl", diff_threshold = 1000)
 detect.hits <- function(x, controls, examine = NULL, layer = NULL,
                         fold_threshold = 10, diff_threshold = 5000,
-                        control_stat = c("mean", "median", "trimmed", "mean_drop_max"),
+                        control_stat = c("median", "mean", "trimmed", "mean_drop_max"),
                         pseudo = 1, min_hits = 1, sdmean = NULL, min_mean = NULL,
                         denoise = NULL, denoise_args = list(),
                         analyte_types = c("analyte", "control", "reference"), hits_only = TRUE,

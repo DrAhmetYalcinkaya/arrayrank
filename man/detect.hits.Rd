@@ -11,7 +11,7 @@ detect.hits(
   layer = NULL,
   fold_threshold = 10,
   diff_threshold = 5000,
-  control_stat = c("mean", "median", "trimmed", "mean_drop_max"),
+  control_stat = c("median", "mean", "trimmed", "mean_drop_max"),
   pseudo = 1,
   min_hits = 1,
   sdmean = NULL,
@@ -42,9 +42,9 @@ real samples (blanks and bridge samples are left out).}
 \item{diff_threshold}{Minimum difference from the control reference, in
 data units (replaces the old raw \code{absolute_threshold}).}
 
-\item{control_stat}{\code{"mean"} (default), \code{"median"}, \code{"trimmed"} (10\%
+\item{control_stat}{\code{"median"} (default), \code{"mean"}, \code{"trimmed"} (10\%
 trimmed mean) or \code{"mean_drop_max"} (mean without the single highest
-control, the old rule).}
+control, the old rule). Both fold and difference use this reference.}
 
 \item{pseudo}{Lower limit for the reference when computing folds, so
 near-zero controls do not give infinite folds.}
