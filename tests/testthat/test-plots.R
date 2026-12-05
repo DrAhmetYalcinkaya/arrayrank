@@ -4,8 +4,8 @@ plot_fixture <- function() {
   m["P1", 19:20] <- 2e4
   x <- as_arrayset(m, groups = rep(c("ctrl", "case"), c(14, 6)))
   x$samples$slide <- rep(c("A", "B"), 10)
-  x <- correct_low(x)
-  normalize(x)
+  x <- suppressMessages(correct_low(x))
+  suppressMessages(normalize(x))
 }
 
 test_that("all plots build on an arrayset with and without hits", {
