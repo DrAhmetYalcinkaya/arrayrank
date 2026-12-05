@@ -26,7 +26,12 @@
 #' @param pseudo Lower limit for the threshold in ratios, so a threshold of 0
 #'   (common after [denoise()]) does not give infinite ratios.
 #' @return A ranked data frame like [detect.hits()], with `threshold`,
-#'   `n_controls`, `control_hits` and `median_ratio`. Here `max_fold` and
+#'   `n_controls`, `control_hits`, `median_ratio`, and the chance level:
+#'   `n_examined`, `expected_by_chance` (`n_examined x (1 - q)`, the number
+#'   of hits expected if the examined samples looked like the controls) and
+#'   `p_chance` (binomial probability of at least `n_hits` hits by chance; not
+#'   corrected for testing many analytes, and conservative when `min_fold` or
+#'   `min_diff` is set). The ranking does not use them. Here `max_fold` and
 #'   `max_diff` are measured against the threshold, not the control mean.
 #' @export
 #' @examples
@@ -75,6 +80,12 @@ quant.hits <- function(x, controls, examine = NULL, layer = NULL, q = 0.95, quan
                   max_fold = .row_max_hits(ratio, hits), max_diff = .row_max_hits(em - thr, hits),
                   median_ratio = .hit_median(ratio, hits), threshold = thr, n_controls = nc,
                   control_hits = rowSums(ch), stringsAsFactors = FALSE)
+  # chance level: each examined value has a (1 - q) chance of exceeding the
+  # control q quantile when it comes from the control distribution
+  ne <- rowSums(!is.na(em))
+  s$n_examined <- ne
+  s$expected_by_chance <- round(ne * (1 - q), 2)
+  s$p_chance <- ifelse(n > 0, stats::pbinom(n - 1, ne, 1 - q, lower.tail = FALSE), 1)
   fp <- if (loo && ncol(cm) > 1) mean(ch[!is.na(cm)]) else NA_real_
   if (!is.na(fp)) message("Leave-one-out control hit rate: ", round(100 * fp, 2), "% per control value.")
   .finish_hits(inp, s, hits, list(s$n_hits, s$median_ratio), hits_only,

@@ -83,7 +83,8 @@ aliases); the table below lists what replaces each.
   (median by default; `mean_drop_max` is the old rule, now without NaN on ties). `sdmean` and
   `min_mean` are optional and off by default.
 * New `quant.hits()`: hit = above the `q` quantile of the controls, with
-  leave-one-out control false-positive rate; `min_fold`/`min_diff` optional.
+  leave-one-out control false-positive rate, the hits expected by chance
+  (`expected_by_chance`, `p_chance`); `min_fold`/`min_diff` optional.
 * `isolate.hits()`: `seed` for reproducible results, sigmoid slope scaled to
   each analyte's MAD (`sigmoid_k` keeps a fixed slope), pseudo-counts for logs
   and folds, `examine = NULL` excludes controls, one code path for fast and

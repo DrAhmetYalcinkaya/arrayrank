@@ -96,3 +96,11 @@ test_that("group_by picks any sample column as the grouping", {
   d <- suppressMessages(denoise(x, "control_quantile", controls = "HC", group_by = "cohort"))
   expect_equal(unique(d$samples$group), "all")
 })
+
+test_that("quant.hits reports the chance level", {
+  h <- suppressMessages(quant.hits(hitdata(), controls = "HC", q = 0.95, hits_only = FALSE))
+  expect_equal(unique(h$expected_by_chance), 0.2)
+  p1 <- h$p_chance[h$analyte == "P1"]
+  expect_equal(p1, pbinom(3, 4, 0.05, lower.tail = FALSE))
+  expect_true(all(h$p_chance[h$n_hits == 0] == 1))
+})

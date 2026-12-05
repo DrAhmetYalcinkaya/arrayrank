@@ -73,7 +73,12 @@ so the same data can be tested by cohort first and then by subgroup.}
 }
 \value{
 A ranked data frame like \code{\link[=detect.hits]{detect.hits()}}, with \code{threshold},
-\code{n_controls}, \code{control_hits} and \code{median_ratio}. Here \code{max_fold} and
+\code{n_controls}, \code{control_hits}, \code{median_ratio}, and the chance level:
+\code{n_examined}, \code{expected_by_chance} (\verb{n_examined x (1 - q)}, the number
+of hits expected if the examined samples looked like the controls) and
+\code{p_chance} (binomial probability of at least \code{n_hits} hits by chance; not
+corrected for testing many analytes, and conservative when \code{min_fold} or
+\code{min_diff} is set). The ranking does not use them. Here \code{max_fold} and
 \code{max_diff} are measured against the threshold, not the control mean.
 }
 \description{
